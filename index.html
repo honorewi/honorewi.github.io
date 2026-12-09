@@ -257,7 +257,7 @@ const skills=[
  [T('Infonuagique','Cloud'),['AWS (EC2, S3)','Microsoft Azure','Google Cloud Platform','VMware vCloud']],
  [T('Réseaux','Networking'),['TCP/IP','OSI','LAN/WAN','VLAN','OSPF','DNS','DHCP','VPN Cisco AnyConnect','Wi-Fi','Commutation et routage|Switching and routing']],
  [T('Sécurité et continuité','Security and continuity'),['Intune (MDM/MAM)','Microsoft Defender','Gestion des identités et accès|Identity and access management','Sauvegarde et restauration|Backup and recovery','Protection des renseignements personnels|Privacy protection']],
- [T('Programmation et données','Programming and data'),['Python','SQL','Docker','Git/GitHub']]
+ [T('Programmation et données','Programming and data'),['Python','SQL','Docker','Kubernetes','Git/GitHub']]
 ];
 const tl=s=>s.includes('|')?T(...s.split('|')):s;
 document.getElementById('skills').innerHTML=skills.map(([h,l])=>`<div><h3>${h}</h3><ul>${l.map(x=>`<li>${tl(x)}</li>`).join('')}</ul></div>`).join('');
