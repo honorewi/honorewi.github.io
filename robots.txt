@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://honorewi.github.io/sitemap.xml
