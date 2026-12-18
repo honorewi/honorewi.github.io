@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Active Directory infrastructure for a small business — Honoré Semdi</title>
+<meta name="description" content="Case study: two-controller Active Directory domain, TrueNAS file server, GPO network drives, Veeam backup and SharePoint migration, in VMware Cloud Director.">
+<meta name="author" content="Honoré Semdi">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://honorewi.github.io/en/projects/infrastructure-ad/"><link rel="alternate" hreflang="fr" href="https://honorewi.github.io/projets/infrastructure-ad/"><link rel="alternate" hreflang="en" href="https://honorewi.github.io/en/projects/infrastructure-ad/"><link rel="alternate" hreflang="x-default" href="https://honorewi.github.io/projets/infrastructure-ad/">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Honoré Semdi">
+<meta property="og:title" content="Active Directory infrastructure for a small business — Honoré Semdi">
+<meta property="og:description" content="Redundant AD domain, TrueNAS, GPO, Veeam backup and SharePoint migration in VMware Cloud Director.">
+<meta property="og:url" content="https://honorewi.github.io/en/projects/infrastructure-ad/">
+<meta property="og:image" content="https://honorewi.github.io/projets/infrastructure-ad/img/schema-reseau.webp">
+<meta property="og:locale" content="en_CA">
+<meta property="og:locale:alternate" content="fr_CA">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:description" content="Redundant AD domain, TrueNAS, GPO, Veeam backup and SharePoint migration in VMware Cloud Director.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#f1f1ee);--mute:light-dark(#55554f,#b3b3ad);--plane:light-dark(#d8d8d4,#2b2b29);--soft:light-dark(#efefec,#232321);--line:light-dark(#111111,#e9e9e5);--rule:light-dark(#c9c9c4,#3a3a37);--y:#ffe600}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+html[data-lang=fr] [lang=en]{display:none}
+html[data-lang=en] [lang=fr]{display:none}
+a{color:inherit}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.02em;line-height:1.1;text-wrap:balance}
+h2{font-size:clamp(26px,3.2vw,36px);margin-bottom:20px}
+h3{font-size:19px;line-height:1.3}
+p{margin:0}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+.nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.nav .wrap{display:flex;align-items:center;gap:16px;min-height:60px;padding:8px max(5vw,16px);max-width:1240px}
+.brand{font-weight:700;text-decoration:none;margin-right:auto;display:flex;align-items:center;gap:10px}
+.brand i{width:14px;height:14px;background:var(--y);border:2px solid var(--line);display:inline-block}
+.back{font-size:15px;color:var(--mute);text-decoration:none;padding:10px}
+.back:hover{color:var(--ink)}
+.lang{display:flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden}
+.lang a{font-weight:600;font-size:14px;color:var(--ink);padding:0 14px;min-height:40px;display:inline-flex;align-items:center;text-decoration:none}
+.lang a[aria-current=page]{background:var(--ink);color:var(--bg)}
+a:focus-visible{outline:3px solid #2b6cff;outline-offset:2px}
+.kick{font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+.hero h1{font-size:clamp(36px,5.6vw,64px);letter-spacing:-.03em;margin-top:10px;max-width:16em}
+.hero .lead{font-size:clamp(19px,2.2vw,23px);line-height:1.45;margin-top:18px;max-width:38em}
+.facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:20px;color:var(--mute);font-size:15px}
+.facts b{color:var(--ink);font-weight:600}
+.stack{display:flex;flex-wrap:wrap;gap:6px;margin-top:20px}
+.stack span{font-size:13px;font-weight:600;padding:4px 10px;background:var(--soft);border-radius:4px}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--line);border-bottom:1px solid var(--rule);margin-top:40px}
+.nums div{padding:20px 18px 20px 0;border-right:1px solid var(--rule)}
+.nums div+div{padding-left:18px}
+.nums div:last-child{border-right:0}
+.nums b{display:block;font-size:clamp(28px,3.2vw,40px);font-weight:600;letter-spacing:-.03em;line-height:1.1}
+.nums span{font-size:15px;color:var(--mute)}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border:1.5px solid var(--line);background:#fff}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.plane{background:var(--soft)}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;background:var(--line);border:2px solid var(--line)}
+.steps>div{background:var(--bg);padding:22px}
+.steps h3{display:flex;gap:10px;align-items:baseline;margin-bottom:8px}
+.steps h3 i{font-style:normal;font-size:13px;font-weight:700;background:var(--y);color:#111;border:1.5px solid #111;padding:1px 7px;border-radius:4px}
+.steps p{color:var(--mute);font-size:16px}
+.steps p+p{margin-top:8px}
+.steps .ok{color:var(--ink);font-size:15px}
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{text-align:left;vertical-align:top;padding:12px 14px 12px 0;border-top:1px solid var(--rule)}
+th{font-size:14px;color:var(--mute);font-weight:600;border-top:2px solid var(--line)}
+td:first-child{font-weight:600;white-space:nowrap}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+ul.list{margin:0;padding-left:1.1em}
+ul.list li{margin-bottom:8px}
+.end{background:var(--y);color:#111}
+.end h2{max-width:18em}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:999px;font-weight:600;text-decoration:none;border:1.5px solid #111;color:#111}
+.btn.dark{background:#111;color:var(--y)}
+footer{padding:24px max(5vw,16px);font-size:14px;color:var(--mute);border-top:1px solid var(--rule)}
+@media(max-width:820px){.nums{grid-template-columns:repeat(2,minmax(0,1fr))}.nums div,.nums div+div{border-right:0;padding:16px 14px 16px 0;border-top:1px solid var(--rule)}.steps,.shots,.two{grid-template-columns:minmax(0,1fr)}.back{display:none}table,thead,tbody,tr,td,th{display:block}thead{display:none}tr{border-top:1px solid var(--rule);padding:10px 0}td{border:0;padding:2px 0}td:first-child{white-space:normal}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Navigation">
+ <div class="wrap">
+  <a class="brand" href="/en/"><i aria-hidden="true"></i>Honoré Semdi</a>
+  <a class="back" href="/en/#projets"><span>← All projects</span></a>
+  <div class="lang" role="group" aria-label="Language"><a href="/projets/infrastructure-ad/" hreflang="fr" lang="fr">FR</a><a href="/en/projects/infrastructure-ad/" hreflang="en" lang="en" aria-current="page">EN</a></div>
+ </div>
+</nav>
+
+<header class="band hero">
+ <div class="wrap">
+  <p class="kick"><span>Case study · Windows infrastructure</span></p>
+  <h1><span>A complete Active Directory infrastructure for a small business</span></h1>
+  <p class="lead"><span>In VMware Cloud Director, I built the whole IT system of a fictional small business: a redundant domain on two controllers, a file server, automatic network drives, a nightly backup and a migration to SharePoint.</span></p>
+  <div class="facts">
+   <span><b><span>Context</span></b> <span>Server Management course, La Cité (Ottawa)</span></span>
+   <span><b><span>Duration</span></b> <span>1 week, November 2026</span></span>
+   <span><b><span>Environment</span></b> <span>7 virtual machines, 10.0.0.0/24 network</span></span>
+  </div>
+  <div class="stack"><span>Windows Server</span><span>Active Directory</span><span>DNS</span><span>GPO</span><span>TrueNAS SCALE</span><span>SMB / ZFS</span><span>Veeam Agent</span><span>SharePoint Migration Tool</span><span>Microsoft 365</span><span>VMware Cloud Director</span></div>
+  <div class="nums">
+   <div><b>2</b><span><span>replicated domain controllers, 0 failures</span></span></div>
+   <div><b>3</b><span><span>SMB shares controlled by AD groups</span></span></div>
+   <div><b>22 h</b><span><span>full DC01 backup, every night</span></span></div>
+   <div><b>14</b><span><span>problems diagnosed and fixed</span></span></div>
+  </div>
+ </div>
+</header>
+
+<section class="band" id="architecture">
+ <div class="wrap">
+  <h2><span>Architecture</span></h2>
+  <figure>
+   <img src="/projets/infrastructure-ad/img/schema-reseau.webp" width="1249" height="695" alt="Schéma du réseau : routeur, DC01, DC02, NAS et trois postes Windows 10 sur le réseau interne, avec les flux de réplication, de sauvegarde, de lecteurs réseau et de migration vers SharePoint" loading="lazy">
+   <figcaption><span>The router links the internal network to the Internet. Dotted arrows show directory replication, the nightly backup, network drives and the SharePoint migration.</span></figcaption>
+  </figure>
+ </div>
+</section>
+
+<section class="band plane" id="realisation">
+ <div class="wrap">
+  <h2><span>What I built</span></h2>
+  <div class="steps">
+   <div><h3><i>1</i><span>Redundant Active Directory domain</span></h3>
+    <p><span>Created the equipe01.local forest on DC01 with DNS, then added DC02 so the network keeps running if one server fails. Cross-referenced DNS between the two controllers, reverse lookup zone and Internet forwarder.</span></p>
+    <p class="ok"><span>Verified with repadmin /replsummary (0 of 5 failures) and dcdiag.</span></p></div>
+   <div><h3><i>2</i><span>Directory and client workstations</span></h3>
+    <p><span>Organisational units, a security group and user accounts, then joined the three Windows 10 workstations to the domain.</span></p>
+    <p class="ok"><span>Verified with whoami and hostname on each workstation.</span></p></div>
+   <div><h3><i>3</i><span>TrueNAS file server</span></h3>
+    <p><span>Added three disks, created the ZFS pools and datasets, joined the NAS to the domain and set up three SMB shares. Permissions go to AD groups, and the “all users” access was removed.</span></p>
+    <p class="ok"><span>Verified with nslookup and share access from a workstation.</span></p></div>
+   <div><h3><i>4</i><span>Network drives through GPO</span></h3>
+    <p><span>A Group Policy maps drives H: (Documentation) and I: (Administration) automatically at every sign-in. No more manual setup on each workstation.</span></p>
+    <p class="ok"><span>Verified on all three workstations after gpupdate /force.</span></p></div>
+   <div><h3><i>5</i><span>Veeam backup</span></h3>
+    <p><span>Full DC01 backup to the NAS every night at 10 PM with 7-day retention, plus a recovery disk to restore the server even if it no longer boots.</span></p>
+    <p class="ok"><span>First backup succeeded: about 8.2 GB.</span></p></div>
+   <div><h3><i>6</i><span>Migration to SharePoint</span></h3>
+    <p><span>Created a Microsoft 365 team site and migrated the Documentation share with the SharePoint Migration Tool.</span></p>
+    <p class="ok"><span>“Migration complete”: 4 of 4 items.</span></p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="captures">
+ <div class="wrap">
+  <h2><span>Screenshots</span></h2>
+  <div class="shots">
+   <figure><img src="/projets/infrastructure-ad/img/replication-repadmin.webp" width="981" height="352" alt="Résultat de repadmin /replsummary : 0 échec sur 5 entre DC01 et DC02" loading="lazy"><figcaption><span>Replication between DC01 and DC02: 0 of 5 failures, both ways.</span></figcaption></figure>
+   <figure><img src="/projets/infrastructure-ad/img/truenas-partages-smb.webp" width="1036" height="652" alt="Les trois partages SMB dans TrueNAS SCALE : Administration, Documentation et Veeam-Backups" loading="lazy"><figcaption><span>The three SMB shares on the TrueNAS server.</span></figcaption></figure>
+   <figure><img src="/projets/infrastructure-ad/img/lecteurs-gpo.webp" width="616" height="406" alt="Ce PC sur un poste client avec les lecteurs réseau Documentation (H:) et Administration (I:)" loading="lazy"><figcaption><span>Drives H: and I: mapped automatically by the GPO.</span></figcaption></figure>
+   <figure><img src="/projets/infrastructure-ad/img/veeam-planification.webp" width="839" height="660" alt="Planification de la tâche Veeam tous les jours à 22 h" loading="lazy"><figcaption><span>Veeam job scheduled every night at 10 PM.</span></figcaption></figure>
+  </div>
+ </div>
+</section>
+
+<section class="band plane" id="depannage">
+ <div class="wrap">
+  <h2><span>Troubleshooting: what broke and how I fixed it</span></h2>
+  <table>
+   <thead><tr><th><span>Symptom</span></th><th><span>Root cause</span></th><th>Solution</th></tr></thead>
+   <tbody>
+    <tr><td><span>No machine can reach the Internet</span></td><td><span>The router’s external NIC was on a network with no uplink</span></td><td><span>Reconnected to the right network via DHCP, access restored everywhere</span></td></tr>
+    <tr><td><span>The NAS refuses to join the domain</span></td><td><span>TrueNAS requires every DNS server to know the domain, which 8.8.8.8 does not, and the reverse zone was missing</span></td><td><span>Removed the external DNS, created the reverse zone on DC01</span></td></tr>
+    <tr><td><span>nas.equipe01.local not found, but the IP works</span></td><td><span>The NAS had not registered itself in DNS</span></td><td><span>Added the A and PTR records manually</span></td></tr>
+    <tr><td><span>Drive access denied despite correct permissions</span></td><td><span>The SMB session opened before the fix kept the old denial</span></td><td><span>net use * /delete, klist purge, then a new sign-in</span></td></tr>
+    <tr><td><span>Veeam rejects the admin account</span></td><td><span>The backup share did not grant rights to Domain Admins</span></td><td><span>Gave Domain Admins full control on that share</span></td></tr>
+   </tbody>
+  </table>
+  <p style="margin-top:20px;color:var(--mute);max-width:46em"><span>Lesson learned: most failures came from DNS. I now check nslookup and ping before looking anywhere else.</span></p>
+ </div>
+</section>
+
+<section class="band" id="ameliorations">
+ <div class="wrap two">
+  <div>
+   <h2><span>What I would improve in production</span></h2>
+  </div>
+  <ul class="list">
+   <li><span>Restrict the backup share to administrators only.</span></li>
+   <li><span>Use a dedicated service account for Veeam instead of Administrator.</span></li>
+   <li><span>Keep an off-NAS copy to follow the 3-2-1 rule.</span></li>
+   <li><span>Run regular restore tests to prove the backup is usable.</span></li>
+  </ul>
+ </div>
+</section>
+
+<section class="band end">
+ <div class="wrap">
+  <h2><span>Need an infrastructure this reliable for your team?</span></h2>
+  <div class="btns">
+   <a class="btn dark" href="mailto:hsemdi@gmail.com"><span>Get in touch</span></a>
+   <a class="btn" href="/en/#projets"><span>See other projects</span></a>
+  </div>
+ </div>
+</section>
+
+<footer><div class="wrap">© 2026 Honoré Semdi</div></footer>
+
+
+</body></html>
