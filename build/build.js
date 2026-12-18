@@ -7,9 +7,11 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const SITE = 'https://honorewi.github.io';
-const SRC = 'file://' + path.join(ROOT, 'src', 'index.html');
 
-const META = {
+// Chaque page : source bilingue, URL et fichier de sortie par langue, métadonnées par langue.
+const MAIN = {
+  src: 'index.html', cv: true,
+  out: {fr: 'index.html', en: 'en/index.html'},
   fr: {
     url: SITE + '/',
     title: 'Honoré Semdi (SEMDI Honoré) — Soutien informatique, infonuagique et sécurité | Ottawa',
@@ -28,24 +30,50 @@ const META = {
   },
 };
 
-async function buildPage(browser, L) {
+const PAGES = [
+  MAIN,
+  {
+    src: 'projets/infrastructure-ad.html',
+    out: {fr: 'projets/infrastructure-ad/index.html', en: 'en/projects/infrastructure-ad/index.html'},
+    fr: {
+      url: SITE + '/projets/infrastructure-ad/',
+      title: "Infrastructure Active Directory d'une PME — Honoré Semdi",
+      ogTitle: "Infrastructure Active Directory d'une PME — Honoré Semdi",
+      desc: 'Étude de cas : domaine Active Directory à deux contrôleurs, NAS TrueNAS, lecteurs réseau par GPO, sauvegarde Veeam et migration SharePoint, dans VMware Cloud Director.',
+      ogDesc: 'Domaine AD redondant, NAS TrueNAS, GPO, sauvegarde Veeam et migration SharePoint dans VMware Cloud Director.',
+      locale: 'fr_CA', alt: 'en_CA',
+    },
+    en: {
+      url: SITE + '/en/projects/infrastructure-ad/',
+      title: 'Active Directory infrastructure for a small business — Honoré Semdi',
+      ogTitle: 'Active Directory infrastructure for a small business — Honoré Semdi',
+      desc: 'Case study: two-controller Active Directory domain, TrueNAS file server, GPO network drives, Veeam backup and SharePoint migration, in VMware Cloud Director.',
+      ogDesc: 'Redundant AD domain, TrueNAS, GPO, Veeam backup and SharePoint migration in VMware Cloud Director.',
+      locale: 'en_CA', alt: 'fr_CA',
+    },
+  },
+];
+
+async function buildPage(browser, P, L) {
   const page = await browser.newPage();
-  await page.goto(SRC);
-  await page.waitForSelector('#jobs article');
-  const data = await page.evaluate(({L, M, SITE}) => {
+  await page.goto('file://' + path.join(ROOT, 'src', P.src));
+  if (P.cv) await page.waitForSelector('#jobs article');
+  const data = await page.evaluate(({L, M, U, cv}) => {
     const d = document, h = d.documentElement;
     h.lang = L; h.removeAttribute('data-lang');
     // Garder uniquement la langue de la page
     d.querySelectorAll('body [lang]').forEach(e => { if (e.lang !== L) e.remove(); else e.removeAttribute('lang'); });
     // Le contenu est maintenant statique : retirer le script qui le générait
-    d.getElementById('render').remove();
-    d.getElementById('topo-svg').innerHTML = '';
+    d.getElementById('render')?.remove();
+    const topo = d.getElementById('topo-svg'); if (topo) topo.innerHTML = '';
+    // Liens internes vers la version anglaise
+    if (L === 'en') d.querySelectorAll('a[href="/"], a[href^="/#"]').forEach(a => a.setAttribute('href', '/en' + a.getAttribute('href')));
     // Bouton de langue -> liens vers les deux URL
     d.querySelector('.lang').outerHTML =
       `<div class="lang" role="group" aria-label="${L === 'fr' ? 'Langue' : 'Language'}">` +
-      `<a href="/" hreflang="fr" lang="fr"${L === 'fr' ? ' aria-current="page"' : ''}>FR</a>` +
-      `<a href="/en/" hreflang="en" lang="en"${L === 'en' ? ' aria-current="page"' : ''}>EN</a></div>`;
-    d.getElementById('topo').setAttribute('aria-label', L === 'fr' ? 'Schéma de réseau des domaines de compétence' : 'Network diagram of skill domains');
+      `<a href="${U.fr}" hreflang="fr" lang="fr"${L === 'fr' ? ' aria-current="page"' : ''}>FR</a>` +
+      `<a href="${U.en}" hreflang="en" lang="en"${L === 'en' ? ' aria-current="page"' : ''}>EN</a></div>`;
+    d.getElementById('topo')?.setAttribute('aria-label', L === 'fr' ? 'Schéma de réseau des domaines de compétence' : 'Network diagram of skill domains');
     // Métadonnées
     const set = (sel, attr, v) => { const e = d.head.querySelector(sel); if (e) e.setAttribute(attr, v); };
     d.title = M.title;
@@ -53,18 +81,22 @@ async function buildPage(browser, L) {
     set('link[rel=canonical]', 'href', M.url);
     set('meta[property="og:url"]', 'content', M.url);
     set('meta[property="og:description"]', 'content', M.ogDesc);
+    if (M.ogTitle) set('meta[property="og:title"]', 'content', M.ogTitle);
     set('meta[name="twitter:description"]', 'content', M.ogDesc);
     set('meta[property="og:locale"]', 'content', M.locale);
     set('meta[property="og:locale:alternate"]', 'content', M.alt);
     d.head.querySelectorAll('link[hreflang]').forEach(e => e.remove());
     const canon = d.head.querySelector('link[rel=canonical]');
-    [['fr', SITE + '/'], ['en', SITE + '/en/'], ['x-default', SITE + '/']].reverse().forEach(([hl, u]) => {
+    [['fr', U.abs.fr], ['en', U.abs.en], ['x-default', U.abs.fr]].reverse().forEach(([hl, u]) => {
       const l = d.createElement('link'); l.rel = 'alternate'; l.hreflang = hl; l.href = u; canon.after(l);
     });
     const ld = d.head.querySelector('script[type="application/ld+json"]');
-    const j = JSON.parse(ld.textContent);
-    j.url = M.url; j.inLanguage = L === 'fr' ? 'fr-CA' : 'en-CA'; j.mainEntity.jobTitle = M.job;
-    ld.textContent = '\n' + JSON.stringify(j, null, 2) + '\n';
+    if (ld) {
+      const j = JSON.parse(ld.textContent);
+      j.url = M.url; j.inLanguage = L === 'fr' ? 'fr-CA' : 'en-CA'; j.mainEntity.jobTitle = M.job;
+      ld.textContent = '\n' + JSON.stringify(j, null, 2) + '\n';
+    }
+    if (!cv) return {html: '<!DOCTYPE html>\n' + h.outerHTML + '\n'};
 
     // Données pour le CV
     const t = e => (e ? e.textContent.trim().replace(/\s+/g, ' ') : '');
@@ -81,7 +113,7 @@ async function buildPage(browser, L) {
         edu: [...d.querySelectorAll('#edu > div')].map(x => ({yr: t(x.querySelector('b')), title: t(x.querySelector('h3')), org: t(x.querySelector('p'))})),
       },
     };
-  }, {L, M: META[L], SITE});
+  }, {L, M: P[L], cv: !!P.cv, U: {fr: new URL(P.fr.url).pathname, en: new URL(P.en.url).pathname, abs: {fr: P.fr.url, en: P.en.url}}});
   await page.close();
   return data;
 }
@@ -122,16 +154,18 @@ ul{margin:2px 0 0;padding-left:14px}li{margin:0 0 1px}
 
 (async () => {
   const browser = await chromium.launch();
-  fs.mkdirSync(path.join(ROOT, 'en'), {recursive: true});
   fs.mkdirSync(path.join(ROOT, 'cv'), {recursive: true});
-  for (const L of ['fr', 'en']) {
-    const {html, cv} = await buildPage(browser, L);
-    fs.writeFileSync(path.join(ROOT, L === 'fr' ? 'index.html' : 'en/index.html'), html);
+  for (const P of PAGES) for (const L of ['fr', 'en']) {
+    const {html, cv} = await buildPage(browser, P, L);
+    const out = path.join(ROOT, P.out[L]);
+    fs.mkdirSync(path.dirname(out), {recursive: true});
+    fs.writeFileSync(out, html);
+    console.log('OK', P.out[L]);
+    if (!cv) continue;
     const p = await browser.newPage();
     await p.setContent(cvHtml(L, cv), {waitUntil: 'networkidle'});
     await p.pdf({path: path.join(ROOT, 'cv', `CV-Honore-Semdi-${L.toUpperCase()}.pdf`), format: 'Letter', printBackground: true, preferCSSPageSize: true});
     await p.close();
-    console.log('OK', L);
   }
   await browser.close();
 })();
