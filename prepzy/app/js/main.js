@@ -1,5 +1,6 @@
 import { t, setLang, getLang } from "./i18n.js";
 import { demo } from "./demo.js";
+import { canSpeak, canListen, speak, stopSpeaking, createListener } from "./voice.js";
 
 const CONFIG = window.PREPZY_CONFIG || {};
 const API = (CONFIG.apiUrl || "").replace(/\/$/, "");
@@ -101,10 +102,12 @@ const state = {
   busy: false,
   timer: null,
   startedAt: 0,
+  listener: null,
 };
 
 // ---------- Navigation ----------
 function show(screen) {
+  if (screen !== "session") stopVoice();
   state.screen = screen;
   for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== `screen-${screen}`;
   for (const b of document.querySelectorAll("[data-go]")) {
@@ -152,6 +155,13 @@ function renderSetup() {
   if (d.offer || d.cv) form.querySelector("details").open = true;
   chips($("#profile-chips"), "profile", PROFILES, (v) => t(`profile.${v}`), (v) => t(`profile.${v}.d`), d.profile || "junior");
   chips($("#kind-chips"), "kind", KINDS, (v) => t(`kind.${v}`), null, d.kind || "mixte");
+  const mode = canSpeak ? d.mode || "voice" : "text";
+  chips($("#mode-chips"), "mode", ["voice", "text"], (v) => t(`mode.${v}`), (v) => t(`mode.${v}.d`), mode);
+  const voiceInput = $("#mode-chips").querySelector('input[value="voice"]');
+  voiceInput.disabled = !canSpeak;
+  const note = $("#mode-note");
+  note.hidden = canSpeak && canListen;
+  note.textContent = !canSpeak ? t("voice.noVoice") : t("voice.noListen");
   chips($("#count-chips"), "count", COUNTS, (v) => t("count.n", { n: v }), (v) => t(`count.d${v}`), d.count || 5);
   if (API) state.engine = freeLeft() > 0 ? "ai" : "demo";
   renderMode();
@@ -166,6 +176,7 @@ function readSetup() {
     profile: f.profile.value,
     kind: f.kind.value,
     count: Number(f.count.value),
+    mode: f.mode.value || "text",
     offer: f.offer.value.trim(),
     cv: f.cv.value.trim(),
   };
@@ -194,7 +205,7 @@ $("#role").addEventListener("input", () => {
 
 // ---------- Écran simulation ----------
 function apiSetup(s) {
-  const { count, ...rest } = s;
+  const { count, mode, ...rest } = s;
   return rest;
 }
 
@@ -209,6 +220,8 @@ async function startSession(s) {
     report: null,
     engine: state.engine,
   };
+  stopVoice();
+  state.listener = null;
   $("#chat").replaceChildren();
   show("session");
   await nextQuestion();
@@ -252,10 +265,81 @@ async function nextQuestion() {
   form.hidden = false;
   $("#answer").value = "";
   updateCount();
-  startTimer();
-  $("#answer").focus({ preventScroll: true });
   form.scrollIntoView({ behavior: "smooth", block: "end" });
+  if (voiceMode()) {
+    $("#voice-bar").hidden = false;
+    renderMic();
+    await askAloud(r.question);
+    startTimer();
+    if (canListen && state.screen === "session" && !$("#answer").value.trim()) startListening();
+  } else {
+    $("#voice-bar").hidden = true;
+    startTimer();
+    $("#answer").focus({ preventScroll: true });
+  }
 }
+
+// ---------- Mode vocal ----------
+const voiceMode = () => state.session?.setup.mode === "voice" && canSpeak;
+
+async function askAloud(text) {
+  $("#mic-status").textContent = t("voice.speaking");
+  await speak(text, state.session.setup.lang);
+  if (!state.listener?.listening) $("#mic-status").textContent = canListen ? t("voice.ready") : "";
+}
+
+function renderMic() {
+  const on = Boolean(state.listener?.listening);
+  const btn = $("#mic-btn");
+  btn.hidden = !canListen;
+  btn.setAttribute("aria-pressed", String(on));
+  $("#mic-label").textContent = on ? t("voice.stop") : t("voice.start");
+}
+
+function startListening() {
+  stopSpeaking();
+  const box = $("#answer");
+  if (!state.listener) {
+    state.listener = createListener(state.session.setup.lang, {
+      onText(final, interim) {
+        box.value = interim ? `${final} ${interim}`.trim() : final;
+        updateCount();
+      },
+      onEnd(error) {
+        renderMic();
+        $("#mic-status").textContent = error === "not-allowed" || error === "service-not-allowed" ? t("voice.denied") : error ? t("voice.error") : t("voice.ready");
+      },
+    });
+  }
+  try {
+    state.listener.start(box.value.trim());
+    $("#mic-status").textContent = t("voice.listening");
+  } catch {
+    $("#mic-status").textContent = t("voice.error");
+  }
+  renderMic();
+}
+
+function stopListening() {
+  state.listener?.stop();
+  renderMic();
+}
+
+function stopVoice() {
+  stopSpeaking();
+  stopListening();
+}
+
+$("#mic-btn").addEventListener("click", () => {
+  if (state.listener?.listening) stopListening();
+  else startListening();
+});
+$("#replay-btn").addEventListener("click", () => {
+  const turn = state.session?.turns.at(-1);
+  if (!turn) return;
+  stopListening();
+  askAloud(turn.q);
+});
 
 function startTimer() {
   clearInterval(state.timer);
@@ -293,6 +377,7 @@ $("#answer-form").addEventListener("submit", async (e) => {
     $("#answer").focus();
     return;
   }
+  stopVoice();
   clearInterval(state.timer);
   const ss = state.session;
   const turn = ss.turns.at(-1);
@@ -310,10 +395,12 @@ $("#answer-form").addEventListener("submit", async (e) => {
   $("#chat").append(renderFeedback(fb));
   updateProgress();
   showNext();
+  if (voiceMode()) speak(`${fb.verdict} ${t("voice.score", { n: fb.score })}`, ss.setup.lang);
 });
 
 $("#skip-btn").addEventListener("click", () => {
   if (state.busy) return;
+  stopVoice();
   clearInterval(state.timer);
   const turn = state.session.turns.at(-1);
   turn.skipped = true;
