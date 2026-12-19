@@ -1,0 +1,12 @@
+name = "prepzy-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Origines autorisées à appeler l'API (séparées par des virgules).
+ALLOWED_ORIGINS = "https://honorewi.github.io,http://localhost:8000,http://127.0.0.1:8000"
+MODEL = "claude-opus-5-5"
+
+# La clé Claude se met en secret, jamais ici :
+#   npx wrangler secret put ANTHROPIC_API_KEY
