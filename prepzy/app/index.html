@@ -61,6 +61,12 @@
       </fieldset>
 
       <fieldset class="field">
+        <legend data-i18n="setup.mode"></legend>
+        <div class="chips" id="mode-chips"></div>
+        <p class="note" id="mode-note" hidden></p>
+      </fieldset>
+
+      <fieldset class="field">
         <legend data-i18n="setup.count"></legend>
         <div class="chips" id="count-chips"></div>
       </fieldset>
@@ -104,6 +110,17 @@
           <span data-i18n="session.yourAnswer"></span>
           <span class="timer" id="timer" aria-label="">0:00</span>
         </label>
+        <div class="voice" id="voice-bar" hidden>
+          <button type="button" class="mic" id="mic-btn" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg>
+            <span id="mic-label"></span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="replay-btn">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+            <span data-i18n="voice.replay"></span>
+          </button>
+          <p class="mic-status" id="mic-status" aria-live="polite"></p>
+        </div>
         <textarea id="answer" rows="7" maxlength="5000" data-i18n-ph="session.answerPh"></textarea>
         <div class="answer-foot">
           <span class="count" id="word-count"></span>
