@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prepzy — Simulation d'entretien</title>
+<meta name="description" content="Entraînez-vous à l'entretien d'embauche avec un recruteur virtuel et recevez un retour précis sur chacune de vos réponses.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235b3df5'/%3E%3Cpath d='M11 24V8h6.5a5 5 0 0 1 0 10H11' fill='none' stroke='%23d9ff57' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="../" aria-label="Prepzy, page d'accueil">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#5b3df5"/><path d="M11 24V8h6.5a5 5 0 0 1 0 10H11" fill="none" stroke="#d9ff57" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Prepzy
+    </a>
+    <nav aria-label="Application">
+      <button type="button" class="link" data-go="setup" data-i18n="nav.new"></button>
+      <button type="button" class="link" data-go="history" data-i18n="nav.history"></button>
+    </nav>
+    <div class="lang" role="group" aria-label="Langue / Language">
+      <button type="button" data-lang="fr" aria-pressed="true">FR</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap" tabindex="-1">
+  <!-- Écran 1 : préparation -->
+  <section id="screen-setup" class="screen" aria-labelledby="setup-title">
+    <div class="intro">
+      <span class="pill" id="mode-pill"></span>
+      <h1 id="setup-title" data-i18n="setup.title"></h1>
+      <p class="lead" data-i18n="setup.lead"></p>
+    </div>
+
+    <form id="setup-form" class="card form" novalidate>
+      <div class="field">
+        <label for="role" data-i18n="setup.role"></label>
+        <input id="role" name="role" required maxlength="120" autocomplete="organization-title" data-i18n-ph="setup.rolePh">
+        <p class="err" id="role-err" hidden data-i18n="setup.roleErr"></p>
+      </div>
+      <div class="field">
+        <label for="company"><span data-i18n="setup.company"></span> <small data-i18n="common.optional"></small></label>
+        <input id="company" name="company" maxlength="120" autocomplete="organization" data-i18n-ph="setup.companyPh">
+      </div>
+
+      <fieldset class="field">
+        <legend data-i18n="setup.profile"></legend>
+        <div class="chips" id="profile-chips"></div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend data-i18n="setup.kind"></legend>
+        <div class="chips" id="kind-chips"></div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend data-i18n="setup.count"></legend>
+        <div class="chips" id="count-chips"></div>
+      </fieldset>
+
+      <details class="more">
+        <summary data-i18n="setup.more"></summary>
+        <div class="field">
+          <label for="offer"><span data-i18n="setup.offer"></span> <small data-i18n="common.optional"></small></label>
+          <textarea id="offer" name="offer" rows="6" maxlength="6000" data-i18n-ph="setup.offerPh"></textarea>
+        </div>
+        <div class="field">
+          <label for="cv"><span data-i18n="setup.cv"></span> <small data-i18n="common.optional"></small></label>
+          <textarea id="cv" name="cv" rows="6" maxlength="6000" data-i18n-ph="setup.cvPh"></textarea>
+        </div>
+        <p class="note" data-i18n="setup.privacy"></p>
+      </details>
+
+      <div class="actions">
+        <button class="btn btn-main" type="submit" data-i18n="setup.start"></button>
+        <p class="quota" id="quota"></p>
+      </div>
+    </form>
+  </section>
+
+  <!-- Écran 2 : simulation -->
+  <section id="screen-session" class="screen" hidden aria-labelledby="session-title">
+    <div class="session-head">
+      <div>
+        <p class="kicker" id="session-meta"></p>
+        <h1 id="session-title" class="h2" data-i18n="session.title"></h1>
+      </div>
+      <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+      <p class="sr-only" id="progress-text" aria-live="polite"></p>
+    </div>
+
+    <div class="layout">
+      <div class="chat" id="chat" aria-live="polite"></div>
+
+      <form id="answer-form" class="card answer" novalidate hidden>
+        <label for="answer" class="answer-label">
+          <span data-i18n="session.yourAnswer"></span>
+          <span class="timer" id="timer" aria-label="">0:00</span>
+        </label>
+        <textarea id="answer" rows="7" maxlength="5000" data-i18n-ph="session.answerPh"></textarea>
+        <div class="answer-foot">
+          <span class="count" id="word-count"></span>
+          <div class="answer-btns">
+            <button type="button" class="btn btn-ghost btn-sm" id="skip-btn" data-i18n="session.skip"></button>
+            <button type="submit" class="btn btn-main btn-sm" id="send-btn" data-i18n="session.send"></button>
+          </div>
+        </div>
+        <p class="tip" data-i18n="session.tip"></p>
+      </form>
+
+      <div class="next" id="next-wrap" hidden>
+        <button type="button" class="btn btn-main" id="next-btn"></button>
+        <button type="button" class="btn btn-ghost btn-sm" id="stop-btn" data-i18n="session.stop"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Écran 3 : bilan -->
+  <section id="screen-report" class="screen" hidden aria-labelledby="report-title">
+    <div id="report"></div>
+  </section>
+
+  <!-- Écran 4 : historique -->
+  <section id="screen-history" class="screen" hidden aria-labelledby="history-title">
+    <h1 id="history-title" class="h2" data-i18n="history.title"></h1>
+    <div id="history-list" class="history"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="config.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
