@@ -2,6 +2,8 @@
 // répond au micro (reconnaissance vocale du navigateur). Aucun coût serveur.
 // Si le navigateur ne sait pas faire, l'application reste en mode texte.
 
+import { mergeSegment, removeRepeats } from "./text.js";
+
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const synth = window.speechSynthesis;
 
@@ -46,53 +48,106 @@ export function isSpeaking() {
   return canSpeak && synth.speaking;
 }
 
+// Langue de dictée : celle du navigateur si elle correspond (fr-FR en France,
+// fr-CA au Québec…), sinon la variante par défaut.
+export function dictationLocale(lang) {
+  const prefs = navigator.languages?.length ? navigator.languages : [navigator.language || ""];
+  const match = prefs.find((l) => l && l.toLowerCase().startsWith(`${lang}-`));
+  return match || LOCALES[lang][0];
+}
+
+function bestAlternative(result) {
+  let best = result[0];
+  for (let i = 1; i < result.length; i++) if ((result[i].confidence || 0) > (best.confidence || 0)) best = result[i];
+  return best.transcript.trim();
+}
+
 /**
- * Dictée continue. onText(texteFinal, texteProvisoire) est appelé à chaque
- * résultat ; onEnd(erreur) quand l'écoute s'arrête.
+ * Dictée continue, sans doublons. onText(texte, provisoire) est appelé à chaque
+ * résultat ; onEnd(erreur) quand l'écoute s'arrête. phrases : mots du poste
+ * (entreprise, outils…) à mieux reconnaître, quand le navigateur le permet.
  */
-export function createListener(lang, { onText, onEnd }) {
+export function createListener(lang, { onText, onEnd, phrases = [] }) {
   if (!canListen) return null;
-  const rec = new Recognition();
-  rec.lang = LOCALES[lang][0];
-  rec.continuous = true;
-  rec.interimResults = true;
-  let finalText = "";
+  let rec = null;
+  let usePhrases = phrases.length > 0 && typeof window.SpeechRecognitionPhrase === "function";
+  let base = ""; // texte avant la session de reconnaissance en cours
+  let text = ""; // texte final, sans doublons
   let active = false;
   let wanted = false;
   let lastError = null;
 
-  rec.onresult = (e) => {
-    let interim = "";
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const r = e.results[i];
-      if (r.isFinal) finalText += (finalText ? " " : "") + r[0].transcript.trim();
-      else interim += r[0].transcript;
+  function build() {
+    const r = new Recognition();
+    r.lang = dictationLocale(lang);
+    r.continuous = true;
+    r.interimResults = true;
+    r.maxAlternatives = 3;
+    if (usePhrases) {
+      try {
+        r.phrases = phrases.slice(0, 50).map((p) => new window.SpeechRecognitionPhrase(p, 5));
+      } catch {
+        usePhrases = false;
+      }
     }
-    onText(finalText, interim.trim());
-  };
-  rec.onerror = (e) => {
-    if (e.error === "no-speech" || e.error === "aborted") return;
-    lastError = e.error;
-    wanted = false;
-  };
-  rec.onend = () => {
-    active = false;
-    // Chrome coupe l'écoute après un silence : on relance tant que la personne n'a pas arrêté.
-    if (wanted) {
-      try { rec.start(); active = true; return; } catch { /* on s'arrête */ }
+
+    r.onresult = (e) => {
+      // On reconstruit toute la session à chaque fois : les navigateurs qui
+      // renvoient des résultats cumulés ou en double ne créent plus de répétitions.
+      let session = "";
+      let interim = "";
+      for (let i = 0; i < e.results.length; i++) {
+        const res = e.results[i];
+        const said = bestAlternative(res);
+        if (res.isFinal) session = mergeSegment(session, said);
+        else interim = mergeSegment(interim, said);
+      }
+      text = removeRepeats(mergeSegment(base, session));
+      const shown = interim ? removeRepeats(mergeSegment(text, interim)) : text;
+      onText(text, shown);
+    };
+    r.onerror = (e) => {
+      if (e.error === "no-speech" || e.error === "aborted") return;
+      if (e.error === "phrases-not-supported" && usePhrases) {
+        usePhrases = false; // relance sans vocabulaire
+        rec = build();
+        return;
+      }
+      lastError = e.error;
+      wanted = false;
+    };
+    r.onend = () => {
+      if (r !== rec) {
+        // Ancienne instance remplacée (vocabulaire refusé) : on démarre la nouvelle.
+        active = false;
+        if (wanted) start();
+        return;
+      }
+      active = false;
+      // Chrome coupe l'écoute après un silence : on relance tant que la personne n'a pas arrêté.
+      if (wanted) {
+        base = text;
+        try { r.start(); active = true; return; } catch { /* on s'arrête */ }
+      }
+      onEnd(lastError);
+    };
+    return r;
+  }
+
+  function start() {
+    if (!rec) rec = build();
+    if (!active) {
+      rec.start();
+      active = true;
     }
-    onEnd(lastError);
-  };
+  }
 
   return {
     start(initial = "") {
-      finalText = initial;
+      base = text = initial.trim();
       lastError = null;
       wanted = true;
-      if (!active) {
-        rec.start();
-        active = true;
-      }
+      start();
     },
     stop() {
       wanted = false;

@@ -1,3 +1,5 @@
+import { removeRepeats } from "./text.js";
+
 // Mode démo : fonctionne sans IA, pour essayer l'application et la tester.
 // Les questions viennent d'une banque fixe et le retour repose sur des règles
 // simples (longueur, structure STAR, chiffres, mots de remplissage).
@@ -118,25 +120,7 @@ export function cleanAnswer(text, lang) {
     const esc = f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     s = s.replace(new RegExp(`([\\s,])${esc}(?=[\\s,.!?])[,]?`, "giu"), "$1");
   }
-  let words = s.trim().split(" ").filter(Boolean);
-  const norm = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, "");
-  for (let n = 6; n >= 1; n--) {
-    const out = [];
-    for (let i = 0; i < words.length; i++) {
-      out.push(words[i]);
-      if (out.length >= 2 * n) {
-        const a = out.slice(-2 * n, -n).map(norm).join(" ");
-        const b = out.slice(-n).map(norm).join(" ");
-        if (a && a === b) {
-          // Garde la ponctuation de la copie supprimée (« le patient, le patient et » → « le patient et »).
-          const removed = out.splice(-n, n);
-          const tail = removed.at(-1).match(/[,.!?;:]*$/)[0];
-          out[out.length - 1] = out.at(-1).replace(/[,.!?;:]*$/, "") + tail;
-        }
-      }
-    }
-    words = out;
-  }
+  const words = removeRepeats(s).split(" ");
   const seen = new Set();
   const sentences = words.join(" ").split(/(?<=[.!?])\s+/).map((x) => x.trim().replace(/^[,;]\s*/, "")).filter((x) => {
     const k = x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
