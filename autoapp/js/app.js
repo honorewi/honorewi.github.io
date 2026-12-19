@@ -293,9 +293,12 @@ function majProgression(insp) {
 
 // ---------- Photos ----------
 
+let derniereZone = ZONES[0];
+
 function vuePhotos(insp) {
   const photos = (insp.photos ||= []);
-  const zone = h("select", ZONES.map((z) => h("option", { value: z }, z)));
+  const zone = h("select", ZONES.map((z) => h("option", { value: z, selected: z === derniereZone }, z)));
+  zone.addEventListener("change", () => { derniereZone = zone.value; });
   const fichier = h("input", { type: "file", accept: "image/*", capture: "environment", multiple: true, hidden: true });
   const galerie = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true });
 
