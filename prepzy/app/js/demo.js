@@ -95,6 +95,62 @@ function hash(str) {
   return h;
 }
 
+// Mots courants ignorés pour repérer les répétitions.
+const STOP = {
+  fr: new Set("le la les un une des de du d l à au aux et ou mais donc car que qui quoi dont où en dans sur sous par pour avec sans ce cet cette ces se sa son ses mon ma mes ton ta tes notre nos votre vos leur leurs je j tu il elle on nous vous ils elles me m te t lui y ne n pas plus très bien est était être été ai a as avons avez ont avais avait c qu s comme aussi alors puis si tout tous toute toutes fait faire".split(" ")),
+  en: new Set("the a an of to in on at for with and or but so that which who what is was were be been am are i me my we our you your he she it they them their this these those as by from not no very also then if all have has had do did just".split(" ")),
+};
+
+function repeatedWords(text, lang) {
+  const counts = new Map();
+  for (const w of text.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+    if (w.length < 4 || STOP[lang].has(w)) continue;
+    counts.set(w, (counts.get(w) || 0) + 1);
+  }
+  return [...counts.entries()].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 3);
+}
+
+// Retire les mots de remplissage, les mots et groupes de mots répétés à la
+// suite (« je je », « j'ai fait j'ai fait »), puis les phrases en double.
+export function cleanAnswer(text, lang) {
+  let s = ` ${text.replace(/\s+/g, " ")} `;
+  for (const f of [...FILLERS[lang]].sort((a, b) => b.length - a.length)) {
+    const esc = f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    s = s.replace(new RegExp(`([\\s,])${esc}(?=[\\s,.!?])[,]?`, "giu"), "$1");
+  }
+  let words = s.trim().split(" ").filter(Boolean);
+  const norm = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, "");
+  for (let n = 6; n >= 1; n--) {
+    const out = [];
+    for (let i = 0; i < words.length; i++) {
+      out.push(words[i]);
+      if (out.length >= 2 * n) {
+        const a = out.slice(-2 * n, -n).map(norm).join(" ");
+        const b = out.slice(-n).map(norm).join(" ");
+        if (a && a === b) {
+          // Garde la ponctuation de la copie supprimée (« le patient, le patient et » → « le patient et »).
+          const removed = out.splice(-n, n);
+          const tail = removed.at(-1).match(/[,.!?;:]*$/)[0];
+          out[out.length - 1] = out.at(-1).replace(/[,.!?;:]*$/, "") + tail;
+        }
+      }
+    }
+    words = out;
+  }
+  const seen = new Set();
+  const sentences = words.join(" ").split(/(?<=[.!?])\s+/).map((x) => x.trim().replace(/^[,;]\s*/, "")).filter((x) => {
+    const k = x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  return sentences
+    .map((x) => x.replace(/\s+([,.!?])/g, "$1").replace(/,+/g, ","))
+    .map((x) => x.charAt(0).toUpperCase() + x.slice(1))
+    .map((x) => (/[.!?]$/.test(x) ? x : `${x}.`))
+    .join(" ");
+}
+
 export const demo = {
   async question({ setup, history, index, total }) {
     const b = BANK[setup.lang];
@@ -144,6 +200,8 @@ export const demo = {
     else improvements.push(fr ? "Ajoutez un chiffre (délai, volume, %, budget) pour rendre l'impact mesurable." : "Add a number (time, volume, %, budget) to make the impact measurable.");
     if (linksRole) { score += 8; strengths.push(fr ? "Vous faites le lien avec le poste visé." : "You connect your answer to the target role."); }
     else improvements.push(fr ? `Terminez en reliant votre exemple au poste « ${setup.role} ».` : `End by linking your example to the ${setup.role} role.`);
+    const reps = repeatedWords(text, setup.lang);
+    if (reps.length) { score -= 6; improvements.unshift(fr ? `Évitez les répétitions : ${reps.map(([w, n]) => `« ${w} » (${n} fois)`).join(", ")}. Variez ou supprimez.` : `Avoid repetition: ${reps.map(([w, n]) => `"${w}" (${n} times)`).join(", ")}. Vary or cut.`); }
     if (fillers.length) { score -= 6; improvements.push(fr ? `Évitez les mots de remplissage : ${fillers.map((f) => `« ${f} »`).join(", ")}.` : `Avoid filler words: ${fillers.map((f) => `"${f}"`).join(", ")}.`); }
     score = Math.max(15, Math.min(92, score));
     if (!strengths.length) strengths.push(fr ? "Vous avez répondu sans esquiver la question." : "You answered without dodging the question.");
@@ -152,9 +210,14 @@ export const demo = {
       : score >= 55 ? (fr ? "Réponse correcte, elle peut gagner en impact." : "Decent answer that can gain impact.")
       : (fr ? "Réponse à retravailler : structurez-la et ajoutez du concret." : "Answer needs work: structure it and add specifics.");
 
-    const improved_answer = fr
-      ? `[Situation] Dans mon poste de [poste] chez [entreprise], [décrivez le contexte en une phrase].\n[Tâche] Je devais [objectif précis].\n[Action] J'ai [action 1], puis [action 2]. ${text.split(/[.!?]/)[0].trim() ? `Concrètement : ${text.split(/[.!?]/)[0].trim()}.` : ""}\n[Résultat] Résultat : [chiffre, ex. délai réduit de 20 %]. C'est exactement ce que je souhaite apporter en tant que « ${setup.role} ».`
-      : `[Situation] In my role as [role] at [company], [describe the context in one sentence].\n[Task] I needed to [specific goal].\n[Action] I [action 1], then [action 2]. ${text.split(/[.!?]/)[0].trim() ? `Specifically: ${text.split(/[.!?]/)[0].trim()}.` : ""}\n[Result] As a result, [number, e.g. 20% faster turnaround]. That's exactly what I want to bring as a ${setup.role}.`;
+    // Version améliorée : la réponse du candidat, nettoyée de ses répétitions et
+    // mots de remplissage, complétée seulement par ce qui manque.
+    const cleaned = cleanAnswer(text, setup.lang);
+    const add = [];
+    if (!hasS) add.push(fr ? "[Ajoutez le contexte : où, quand, quel était l'enjeu ?]" : "[Add the context: where, when, what was at stake?]");
+    if (!hasR) add.push(fr ? "Résultat : [un chiffre concret, ex. délai réduit de 20 %]." : "As a result, [a concrete number, e.g. 20% faster turnaround].");
+    if (!linksRole) add.push(fr ? `C'est ce que je souhaite apporter en tant que « ${setup.role} ».` : `That's what I want to bring as a ${setup.role}.`);
+    const improved_answer = [cleaned, ...add].filter(Boolean).join(" ");
 
     await wait(700);
     return { score, verdict, strengths: strengths.slice(0, 3), improvements: improvements.slice(0, 3), improved_answer };
