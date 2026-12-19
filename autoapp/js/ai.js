@@ -11,7 +11,7 @@ async function client(cle) {
   if (!clientPromise || clientCle !== cle) {
     clientCle = cle;
     // Le SDK (≈ 450 ko) n'est chargé qu'au premier usage de l'IA.
-    clientPromise = import("./vendor/anthropic-sdk.js").then(
+    clientPromise = import("./lib/anthropic-sdk.js").then(
       ({ default: Anthropic }) => new Anthropic({ apiKey: cle, dangerouslyAllowBrowser: true })
     );
   }

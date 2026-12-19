@@ -1,8 +1,8 @@
 // Service worker : l'application fonctionne hors connexion (sauf l'analyse IA).
-const CACHE = "autoapp-v1";
+const CACHE = "autoapp-v2";
 const FICHIERS = [
   "./", "./index.html", "./manifest.webmanifest", "./css/styles.css",
-  "./js/app.js", "./js/tests.js", "./js/store.js", "./js/ai.js", "./js/vendor/anthropic-sdk.js",
+  "./js/app.js", "./js/tests.js", "./js/store.js", "./js/ai.js", "./js/lib/anthropic-sdk.js",
   "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png",
 ];
 

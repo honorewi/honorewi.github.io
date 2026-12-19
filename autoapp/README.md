@@ -14,7 +14,7 @@ Les inspections sont enregistrées sur le téléphone (IndexedDB) et l'applicati
 
 ## IA
 
-L'IA utilise l'API Claude (`claude-opus-5-5`) appelée directement depuis le navigateur avec la clé API de l'utilisateur, saisie dans Réglages et stockée uniquement sur l'appareil. Le SDK officiel `@anthropic-ai/sdk` est embarqué dans `js/vendor/anthropic-sdk.js` (bundle esbuild) et chargé seulement au premier appel.
+L'IA utilise l'API Claude (`claude-opus-5-5`) appelée directement depuis le navigateur avec la clé API de l'utilisateur, saisie dans Réglages et stockée uniquement sur l'appareil. Le SDK officiel `@anthropic-ai/sdk` est embarqué dans `js/lib/anthropic-sdk.js` (bundle esbuild) et chargé seulement au premier appel.
 
 Pour une diffusion publique, il faudra remplacer la clé personnelle par un petit serveur intermédiaire (ex. Cloudflare Worker) qui garde la clé côté serveur.
 
