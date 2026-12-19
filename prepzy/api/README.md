@@ -8,6 +8,7 @@ secrète : le navigateur ne la voit jamais.
 | `POST /api/question` | prochaine question du recruteur virtuel |
 | `POST /api/feedback` | retour structuré sur une réponse (score, forces, axes, réponse améliorée) |
 | `POST /api/bilan` | bilan de fin de séance |
+| `POST /api/transcript` | corrige la dictée vocale : mots mal compris (selon le poste et la question), doublons, ponctuation |
 | `GET /api/health` | vérification que le Worker répond |
 
 Les entrées sont validées (zod) avant tout appel payant, seules les origines de

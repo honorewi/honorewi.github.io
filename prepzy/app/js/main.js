@@ -301,13 +301,16 @@ function startListening() {
   const box = $("#answer");
   if (!state.listener) {
     state.listener = createListener(state.session.setup.lang, {
-      onText(final, interim) {
-        box.value = interim ? `${final} ${interim}`.trim() : final;
+      phrases: jobPhrases(state.session.setup),
+      onText(_final, shown) {
+        box.value = shown;
         updateCount();
       },
       onEnd(error) {
         renderMic();
         $("#mic-status").textContent = error === "not-allowed" || error === "service-not-allowed" ? t("voice.denied") : error ? t("voice.error") : t("voice.ready");
+        if (!error && state.polishOnEnd) polishTranscript();
+        state.polishOnEnd = false;
       },
     });
   }
@@ -318,6 +321,40 @@ function startListening() {
     $("#mic-status").textContent = t("voice.error");
   }
   renderMic();
+}
+
+// Vocabulaire du poste (entreprise, outils, sigles) pour aider la dictée.
+function jobPhrases(s) {
+  const set = new Set([s.role, s.company].filter(Boolean));
+  const source = `${s.offer} ${s.cv}`;
+  for (const m of source.matchAll(/\b(?:[A-Z][\p{L}0-9+#.-]{2,}|[A-Z0-9]{2,})\b/gu)) set.add(m[0].replace(/[.-]$/, ""));
+  return [...set].filter((p) => p.length >= 2 && p.length <= 40).slice(0, 50);
+}
+
+// Avec le recruteur IA : corrige les mots mal compris par la dictée grâce au
+// contexte (poste, question), sans changer ce que la personne a dit.
+async function polishTranscript() {
+  const box = $("#answer");
+  const raw = box.value.trim();
+  if (state.engine !== "ai" || raw.split(/\s+/).length < 4 || box.dataset.polished === raw) return;
+  const turn = state.session?.turns.at(-1);
+  if (!turn) return;
+  $("#mic-status").textContent = t("voice.polishing");
+  box.readOnly = true;
+  try {
+    const { text } = await call("transcript", { setup: apiSetup(state.session.setup), question: turn.q, transcript: raw });
+    // On ne remplace que si la personne n'a pas modifié le texte entre-temps.
+    if (box.value.trim() === raw && text) {
+      box.value = text;
+      box.dataset.polished = text;
+      updateCount();
+    }
+    $("#mic-status").textContent = t("voice.polished");
+  } catch {
+    $("#mic-status").textContent = t("voice.ready");
+  } finally {
+    box.readOnly = false;
+  }
 }
 
 function stopListening() {
@@ -331,7 +368,10 @@ function stopVoice() {
 }
 
 $("#mic-btn").addEventListener("click", () => {
-  if (state.listener?.listening) stopListening();
+  if (state.listener?.listening) {
+    state.polishOnEnd = true; // la personne a fini de parler : on peut corriger
+    stopListening();
+  }
   else startListening();
 });
 $("#replay-btn").addEventListener("click", () => {
