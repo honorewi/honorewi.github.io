@@ -8,6 +8,7 @@ secrète : le navigateur ne la voit jamais.
 | `POST /api/question` | prochaine question du recruteur virtuel |
 | `POST /api/feedback` | retour structuré sur une réponse (score, forces, axes, réponse améliorée) |
 | `POST /api/bilan` | bilan de fin de séance |
+| `POST /api/stt` | transcrit la réponse orale avec Whisper (Cloudflare Workers AI) |
 | `POST /api/transcript` | corrige la dictée vocale : mots mal compris (selon le poste et la question), doublons, ponctuation |
 | `GET /api/health` | vérification que le Worker répond |
 
@@ -42,6 +43,15 @@ npm run typecheck
 
 Puis servez l'application (`python3 -m http.server 8000 --directory prepzy`) et
 mettez `apiUrl: "http://localhost:8787"` dans `prepzy/app/config.js`.
+
+## Transcription de la voix
+
+La dictée du navigateur sert seulement d'aperçu en direct. Quand le candidat
+appuie sur « J'ai terminé », l'audio (WAV 16 kHz) est envoyé à `/api/stt`, qui
+le fait transcrire par `@cf/openai/whisper-large-v3-turbo` sur Workers AI.
+Coût : 0,0005 $ par minute d'audio, avec 10 000 neurones gratuits par jour,
+soit environ 200 minutes gratuites par jour. Rien à configurer : la liaison
+`AI` est déclarée dans `wrangler.toml`.
 
 ## Coût et modèle
 

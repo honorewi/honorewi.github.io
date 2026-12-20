@@ -8,12 +8,14 @@
  *   POST /api/feedback  -> retour structuré sur une réponse
  *   POST /api/bilan     -> bilan de fin de séance
  *   POST /api/transcript -> corrige la dictée vocale (mots mal compris, doublons)
+ *   POST /api/stt        -> transcrit l'audio du candidat (Whisper, Workers AI)
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 
 export interface Env {
+  AI: Ai;
   ANTHROPIC_API_KEY: string;
   ALLOWED_ORIGINS: string;
   MODEL: string;
@@ -55,6 +57,13 @@ const TranscriptReq = z.object({
   setup: Setup,
   question: short(1200).min(3),
   transcript: short(5000).min(1),
+});
+
+// Audio WAV 16 kHz mono en base64 : ~43 Ko par seconde, donc 6 Mo ≈ 2 min 20.
+const SttReq = z.object({
+  setup: Setup,
+  question: short(1200).optional().default(""),
+  audio: z.string().min(100).max(6_000_000).regex(/^[A-Za-z0-9+/=]+$/),
 });
 
 const BilanReq = z.object({
@@ -192,6 +201,25 @@ async function transcript(env: Env, body: unknown) {
   return ask(env, SYSTEM_TRANSCRIPT, user, betaZodOutputFormat(TranscriptOut), 4000);
 }
 
+// Transcription par Whisper (Cloudflare Workers AI) : bien plus fiable que la
+// dictée du navigateur, et ~200 minutes par jour dans l'offre gratuite.
+async function stt(env: Env, body: unknown) {
+  const r = SttReq.parse(body);
+  const vocab = [r.setup.role, r.setup.company].filter(Boolean).join(", ");
+  const prompt =
+    r.setup.lang === "fr"
+      ? `Entretien d'embauche pour le poste de ${vocab}. ${r.question}`
+      : `Job interview for the ${vocab} position. ${r.question}`;
+  const out = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
+    audio: r.audio,
+    language: r.setup.lang,
+    vad_filter: true,
+    initial_prompt: prompt.slice(0, 600),
+    condition_on_previous_text: false,
+  });
+  return { text: (out.text || "").trim() };
+}
+
 async function bilan(env: Env, body: unknown) {
   const r = BilanReq.parse(body);
   const transcript = r.history
@@ -207,6 +235,7 @@ const ROUTES: Record<string, (env: Env, body: unknown) => Promise<unknown>> = {
   "/api/feedback": feedback,
   "/api/bilan": bilan,
   "/api/transcript": transcript,
+  "/api/stt": stt,
 };
 
 // ---------- Serveur HTTP ----------
@@ -243,7 +272,7 @@ export default {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, headers);
     if (!headers["Access-Control-Allow-Origin"]) return json({ error: "origin_not_allowed" }, 403, headers);
 
-    if (!env.ANTHROPIC_API_KEY) return json({ error: "not_configured" }, 503, headers);
+    if (url.pathname !== "/api/stt" && !env.ANTHROPIC_API_KEY) return json({ error: "not_configured" }, 503, headers);
 
     try {
       const body = await request.json();

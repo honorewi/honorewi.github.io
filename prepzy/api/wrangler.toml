@@ -3,6 +3,10 @@ main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# Workers AI : transcription de la voix (Whisper), offre gratuite quotidienne.
+[ai]
+binding = "AI"
+
 [vars]
 # Origines autorisées à appeler l'API (séparées par des virgules).
 ALLOWED_ORIGINS = "https://honorewi.github.io,http://localhost:8000,http://127.0.0.1:8000"

@@ -1,5 +1,8 @@
 // Outils de texte partagés : nettoyage des doublons de dictée.
 
+// Mots qui peuvent légitimement se suivre deux fois (« nous nous sommes vus »).
+const KEEP_DOUBLE = new Set(["nous", "vous", "très", "that", "had", "bye", "so"]);
+
 const norm = (w) => w.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}']/gu, "");
 const words = (s) => s.trim().split(/\s+/).filter(Boolean);
 
@@ -18,7 +21,7 @@ export function removeRepeats(text) {
       if (out.length >= 2 * n) {
         const a = out.slice(-2 * n, -n).map(norm).join(" ");
         const b = out.slice(-n).map(norm).join(" ");
-        if (a && a === b) {
+        if (a && a === b && !(n === 1 && KEEP_DOUBLE.has(a))) {
           const kept = out.splice(-n, n);
           out.splice(-n, n, ...kept);
         }
