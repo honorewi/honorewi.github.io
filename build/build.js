@@ -125,7 +125,7 @@ function cvHtml(L, c) {
     : {p: 'Profile', s: 'Skills', x: 'Experience', pr: 'Projects', f: 'Education and certification'};
   return `<!DOCTYPE html><html lang="${L}"><head><meta charset="utf-8"><title>CV — ${e(c.name)}</title>
 <style>
-@page{size:Letter;margin:12mm 14mm}
+@page{size:Letter;margin:10mm 14mm}
 body{font:9.3pt/1.4 "Hanken Grotesk",system-ui,sans-serif;color:#111;margin:0}
 h1{font-size:24pt;margin:0;letter-spacing:-.02em;line-height:1}
 .role{font-size:11pt;margin:4px 0 6px}
