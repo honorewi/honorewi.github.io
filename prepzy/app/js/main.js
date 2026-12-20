@@ -1,6 +1,7 @@
 import { t, setLang, getLang } from "./i18n.js";
 import { demo } from "./demo.js";
 import { canSpeak, canListen, speak, stopSpeaking, createListener } from "./voice.js";
+import { canRecord, createRecorder } from "./recorder.js";
 
 const CONFIG = window.PREPZY_CONFIG || {};
 const API = (CONFIG.apiUrl || "").replace(/\/$/, "");
@@ -309,7 +310,8 @@ function startListening() {
       onEnd(error) {
         renderMic();
         $("#mic-status").textContent = error === "not-allowed" || error === "service-not-allowed" ? t("voice.denied") : error ? t("voice.error") : t("voice.ready");
-        if (!error && state.polishOnEnd) polishTranscript();
+        if (!error && state.polishOnEnd) finalizeTranscript();
+        else cancelRecording();
         state.polishOnEnd = false;
       },
     });
@@ -321,6 +323,61 @@ function startListening() {
     $("#mic-status").textContent = t("voice.error");
   }
   renderMic();
+  startRecording(box.value.trim());
+}
+
+// ---------- Transcription précise (Whisper, côté serveur) ----------
+// Pendant que le navigateur affiche une dictée provisoire, on enregistre
+// l'audio. Quand la personne a fini, Whisper retranscrit tout l'enregistrement.
+async function startRecording(prefix) {
+  if (!API || !canRecord) return;
+  cancelRecording();
+  const rec = createRecorder();
+  state.recorder = rec;
+  state.recordPrefix = prefix;
+  try {
+    await rec.start();
+  } catch {
+    if (state.recorder === rec) state.recorder = null; // micro refusé : on garde la dictée du navigateur
+  }
+}
+
+function cancelRecording() {
+  state.recorder?.cancel();
+  state.recorder = null;
+}
+
+async function finalizeTranscript() {
+  const rec = state.recorder;
+  state.recorder = null;
+  if (!rec?.recording) return polishTranscript();
+  const box = $("#answer");
+  const turn = state.session?.turns.at(-1);
+  const shown = box.value;
+  $("#mic-status").textContent = t("voice.transcribing");
+  box.readOnly = true;
+  $("#send-btn").disabled = true;
+  try {
+    const audio = await rec.stop();
+    if (!audio) throw new Error("no_audio");
+    const { text } = await call("stt", { setup: apiSetup(state.session.setup), question: turn?.q || "", audio });
+    if (!text) throw new Error("empty");
+    // On ne remplace que si la personne n'a pas modifié le texte entre-temps.
+    if (box.value === shown) {
+      box.value = [state.recordPrefix, text].filter(Boolean).join(" ");
+      box.dataset.polished = box.value.trim();
+      updateCount();
+    }
+    $("#mic-status").textContent = t("voice.polished");
+  } catch (err) {
+    console.warn("Transcription serveur indisponible :", err);
+    box.readOnly = false;
+    $("#send-btn").disabled = false;
+    return polishTranscript();
+  } finally {
+    box.readOnly = false;
+    $("#send-btn").disabled = state.busy;
+  }
 }
 
 // Vocabulaire du poste (entreprise, outils, sigles) pour aider la dictée.
@@ -365,6 +422,7 @@ function stopListening() {
 function stopVoice() {
   stopSpeaking();
   stopListening();
+  cancelRecording();
 }
 
 $("#mic-btn").addEventListener("click", () => {
